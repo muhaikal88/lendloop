@@ -9,7 +9,7 @@
     "lint": "eslint",
     "dev:convex": "convex dev",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc -p convex --noEmit"
+    "typecheck": "next typegen && tsc --noEmit && tsc -p convex --noEmit"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.15.3",
