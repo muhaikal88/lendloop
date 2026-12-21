@@ -1,0 +1,67 @@
+# Local infrastructure for LendLoop: self-hosted Convex backend + dashboard and n8n.
+# Every port is bound to 127.0.0.1 only. Secrets come from infra/.env (copy infra/.env.example).
+name: lendloop
+
+services:
+  convex:
+    image: ghcr.io/convex/convex-backend:${CONVEX_BACKEND_TAG:-latest}
+    stop_grace_period: 10s
+    stop_signal: SIGINT
+    ports:
+      - "127.0.0.1:3210:3210" # client API (queries, mutations, websocket)
+      - "127.0.0.1:3211:3211" # HTTP actions (n8n -> Convex endpoints)
+    volumes:
+      - convex-data:/convex/data
+    environment:
+      INSTANCE_NAME: lendloop-local
+      INSTANCE_SECRET: ${CONVEX_INSTANCE_SECRET:?set CONVEX_INSTANCE_SECRET in .env}
+      CONVEX_CLOUD_ORIGIN: http://127.0.0.1:3210
+      CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
+      DISABLE_BEACON: "true"
+      DO_NOT_REQUIRE_SSL: "true"
+      DOCUMENT_RETENTION_DELAY: "172800"
+      REDACT_LOGS_TO_CLIENT: "true"
+    healthcheck:
+      test: curl -f http://localhost:3210/version
+      interval: 5s
+      start_period: 10s
+
+  convex-dashboard:
+    image: ghcr.io/convex/convex-dashboard:${CONVEX_DASHBOARD_TAG:-latest}
+    ports:
+      - "127.0.0.1:6791:6791"
+    environment:
+      NEXT_PUBLIC_DEPLOYMENT_URL: http://127.0.0.1:3210
+    depends_on:
+      convex:
+        condition: service_healthy
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:${N8N_TAG:-2.50.17}
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ../n8n/workflows:/workflows:ro
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY in .env}
+      GENERIC_TIMEZONE: ${TZ:-UTC}
+      TZ: ${TZ:-UTC}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      # Execution logs contain notification payloads: keep them for 7 days only.
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+      N8N_SECURE_COOKIE: "false" # local http only; keep the default (true) behind TLS
+      # The Code nodes need Node's crypto module (HMAC) and the two shared secrets below.
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      # Shared secrets live here (env), never in workflow JSON.
+      LENDLOOP_CONVEX_TO_N8N_SECRET: ${CONVEX_TO_N8N_SECRET:?set CONVEX_TO_N8N_SECRET in .env}
+      LENDLOOP_N8N_TO_CONVEX_SECRET: ${N8N_TO_CONVEX_SECRET:?set N8N_TO_CONVEX_SECRET in .env}
+      # Where n8n reaches Convex HTTP actions inside the compose network.
+      LENDLOOP_CONVEX_SITE_URL: ${LENDLOOP_CONVEX_SITE_URL:-http://convex:3211}
+
+volumes:
+  convex-data:
+  n8n-data:
