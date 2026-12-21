@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f7f5f0;
+  --color-card: #fffdf9;
+  --color-ink: #1d1c1a;
+  --color-muted: #6f6a62;
+  --color-line: #e4dfd5;
+  --color-moss: #2f5d4e;
+  --color-moss-soft: #e3ece7;
+  --color-amber: #a8651c;
+  --color-amber-soft: #f6eadb;
+  --color-rust: #a33a2b;
+  --color-rust-soft: #f6e1dd;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+::selection {
+  background: var(--color-moss-soft);
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+}
